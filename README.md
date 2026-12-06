@@ -11,6 +11,16 @@ the corresponding headers (for example, `src/core/id_test.cpp`). CMake downloads
 the pinned GoogleTest 1.18.0 release on the first configuration, which requires
 network access. Use CMake 3.16 or newer and a C++20-capable compiler.
 
+The executor uses ZeroMQ (`libzmq`), discovered through `pkg-config`.
+On macOS, install these with `brew install zeromq pkg-config`.
+`ZmqChannel` sends `Record<std::string>` and `EndOfInput`:
+the receiver binds a PULL socket and the sender connects a PUSH socket to the
+same `ipc://` endpoint. Create channels after starting/forking worker processes.
+Each channel owns its ZeroMQ context and must be used from one thread.
+The optional constructor timeout is in milliseconds (`-1` waits indefinitely).
+Send success means queued, not processed; keep the sender alive until the worker
+has completed. Closing a channel discards its pending outbound messages.
+
 ```sh
 cmake -S . -B build
 cmake --build build

@@ -10,12 +10,26 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(CTest)
 
 find_package(absl CONFIG REQUIRED)
+add_library(operator_definition src/logical/operator_definition.cpp)
+target_include_directories(operator_definition PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(operator_definition PUBLIC absl::statusor)
+
 add_library(logical_graph src/logical/logical_graph.cpp)
 target_include_directories(logical_graph PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(logical_graph PUBLIC absl::status)
+target_link_libraries(logical_graph PUBLIC absl::status operator_definition)
 
 add_library(graph_builder src/logical/graph_builder.cpp)
 target_link_libraries(graph_builder PUBLIC logical_graph absl::statusor)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(ZeroMQ REQUIRED IMPORTED_TARGET libzmq)
+
+add_library(single_operator_executor
+    src/executor/single_operator_executor.cpp
+    src/executor/zmq_channel.cpp)
+target_include_directories(single_operator_executor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(single_operator_executor PRIVATE PkgConfig::ZeroMQ)
+target_link_libraries(single_operator_executor PUBLIC operator_definition)
 
 if(BUILD_TESTING)
     include(FetchContent)
@@ -62,8 +76,18 @@ if(BUILD_TESTING)
     target_link_libraries(graph_builder_test PRIVATE graph_builder GTest::gtest_main)
     gtest_discover_tests(graph_builder_test TEST_PREFIX "logical.builder.")
 
+    add_executable(map_operator_test src/logical/map_operator_test.cpp)
+    target_include_directories(map_operator_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(map_operator_test PRIVATE operator_definition GTest::gtest_main)
+    gtest_discover_tests(map_operator_test TEST_PREFIX "logical.map.")
+
     add_executable(data_reader_test src/api/data_reader_test.cpp src/api/data_reader.cpp)
     target_include_directories(data_reader_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_link_libraries(data_reader_test PRIVATE absl::status GTest::gtest_main)
+    target_link_libraries(data_reader_test PRIVATE operator_definition GTest::gtest_main)
     gtest_discover_tests(data_reader_test TEST_PREFIX "api.data_reader.")
+
+    add_executable(single_operator_executor_test
+        src/executor/single_operator_executor_test.cpp src/api/data_reader.cpp)
+    target_link_libraries(single_operator_executor_test PRIVATE single_operator_executor GTest::gtest_main)
+    gtest_discover_tests(single_operator_executor_test TEST_PREFIX "executor.single_operator.")
 endif()
