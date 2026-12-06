@@ -5,10 +5,14 @@
 
 namespace tiny_flink {
 
+// Normal end of input; carries no application payload.
 struct EndOfInput {};
 
-// StreamMessage can either be Record or EndOfInput
+// Cancellation request; carries no application payload.
+struct CancelRecord {};
+
+// StreamMessage can either be Record, EndOfInput, or CancelRecord.
 template <typename T>
-using StreamMessage = std::variant<Record<T>, EndOfInput>;
+using StreamMessage = std::variant<Record<T>, EndOfInput, CancelRecord>;
 
 } // namespace tiny_flink

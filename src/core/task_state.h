@@ -1,3 +1,5 @@
+#pragma once
+
 namespace tiny_flink {
 
 enum class TaskState {

@@ -1,4 +1,5 @@
 #include "api/data_reader.h"
+#include "logical/operator_definition.h"
 
 #include <gtest/gtest.h>
 
@@ -100,6 +101,42 @@ TEST_F(FileDataReaderTest, RemainsFinishedOnSubsequentPolls) {
     EXPECT_EQ(std::get<Record<std::string>>(message).value(), "once");
     EXPECT_TRUE(std::holds_alternative<EndOfInput>(reader.poll()));
     EXPECT_TRUE(std::holds_alternative<EndOfInput>(reader.poll()));
+}
+
+TEST_F(FileDataReaderTest, SourceReturnsRecordsAndAnEmptyOptionalAtEnd) {
+    ASSERT_NO_FATAL_FAILURE(WriteFile("\nlast line"));
+    FileDataSource file_source(path_.string());
+    FileDataReader reader(&file_source);
+    tiny_flink::SourceOperator source(&reader);
+    for (const std::string expected : {"", "last line"}) {
+        const auto result = source.process_record(Record<std::string>{""});
+        ASSERT_TRUE(result.ok()) << result.status();
+        ASSERT_TRUE(result->has_value());
+        EXPECT_EQ(result->value().value(), expected);
+    }
+    const auto end = source.process_record(Record<std::string>{""});
+    ASSERT_TRUE(end.ok()) << end.status();
+    EXPECT_FALSE(end->has_value());
+}
+
+TEST_F(FileDataReaderTest, SinkAppendsRecordsWithoutProducingOutput) {
+    ASSERT_NO_FATAL_FAILURE(WriteFile("existing\n"));
+    tiny_flink::SinkOperator sink(path_.string());
+    for (const std::string value : {"next", ""}) {
+        const auto result = sink.process_record(Record<std::string>{value});
+        ASSERT_TRUE(result.ok()) << result.status();
+        EXPECT_FALSE(result->has_value());
+    }
+    std::ifstream file(path_);
+    const std::string contents((std::istreambuf_iterator<char>(file)),
+                               std::istreambuf_iterator<char>());
+    EXPECT_EQ(contents, "existing\nnext\n\n");
+}
+
+TEST_F(FileDataReaderTest, SinkReportsAnInvalidOutputPath) {
+    tiny_flink::SinkOperator sink((directory_ / "missing" / "output.txt").string());
+    const auto result = sink.process_record(Record<std::string>{"input"});
+    EXPECT_EQ(result.status().code(), absl::StatusCode::kInvalidArgument);
 }
 
 } // namespace
