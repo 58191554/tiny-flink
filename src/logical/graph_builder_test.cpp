@@ -20,7 +20,7 @@ TEST(GraphBuilderTest, BuildsEmptyGraph) {
 }
 
 TEST(GraphBuilderTest, BuildsSourceAndTransfersDefinitionOwnership) {
-    auto definition = std::make_unique<SourceOperator<int>>();
+    auto definition = std::make_unique<SourceOperator>();
     const auto* original_definition = definition.get();
     LogicalGraph graph;
     OperatorId source_id{0};
@@ -36,17 +36,17 @@ TEST(GraphBuilderTest, BuildsSourceAndTransfersDefinitionOwnership) {
     EXPECT_EQ(graph.nodes()[0].id(), source_id);
     EXPECT_TRUE(graph.nodes()[0].is_source());
     EXPECT_EQ(graph.nodes()[0].operator_(), original_definition);
-    EXPECT_NE(dynamic_cast<SourceOperator<int>*>(graph.nodes()[0].operator_()), nullptr);
+    EXPECT_NE(dynamic_cast<SourceOperator*>(graph.nodes()[0].operator_()), nullptr);
     EXPECT_TRUE(graph.edges().empty());
     EXPECT_TRUE(graph.validate().ok());
 }
 
 TEST(GraphBuilderTest, BuildsSourceMapFilterSinkPipeline) {
     GraphBuilder builder;
-    const auto source = builder.addSource(std::make_unique<SourceOperator<int>>());
-    const auto map = builder.addUnaryOperator(source, std::make_unique<MapOperator<int>>());
-    const auto filter = builder.addUnaryOperator(map, std::make_unique<FilterOperator<int>>());
-    const auto sink = builder.addUnaryOperator(filter, std::make_unique<SinkOperator<int>>());
+    const auto source = builder.addSource(std::make_unique<SourceOperator>());
+    const auto map = builder.addUnaryOperator(source, std::make_unique<MapOperator>());
+    const auto filter = builder.addUnaryOperator(map, std::make_unique<FilterOperator>());
+    const auto sink = builder.addUnaryOperator(filter, std::make_unique<SinkOperator>());
 
     auto graph = builder.build();
     ASSERT_TRUE(graph.ok()) << graph.status();
@@ -57,9 +57,9 @@ TEST(GraphBuilderTest, BuildsSourceMapFilterSinkPipeline) {
         EXPECT_EQ(graph->nodes()[i].id(), ids[i]);
         EXPECT_EQ(graph->nodes()[i].is_source(), i == 0);
     }
-    EXPECT_NE(dynamic_cast<MapOperator<int>*>(graph->nodes()[1].operator_()), nullptr);
-    EXPECT_NE(dynamic_cast<FilterOperator<int>*>(graph->nodes()[2].operator_()), nullptr);
-    EXPECT_NE(dynamic_cast<SinkOperator<int>*>(graph->nodes()[3].operator_()), nullptr);
+    EXPECT_NE(dynamic_cast<MapOperator*>(graph->nodes()[1].operator_()), nullptr);
+    EXPECT_NE(dynamic_cast<FilterOperator*>(graph->nodes()[2].operator_()), nullptr);
+    EXPECT_NE(dynamic_cast<SinkOperator*>(graph->nodes()[3].operator_()), nullptr);
     for (std::size_t i = 0; i < 3; ++i) {
         EXPECT_EQ(graph->edges()[i].from(), ids[i]);
         EXPECT_EQ(graph->edges()[i].to(), ids[i + 1]);
@@ -69,9 +69,9 @@ TEST(GraphBuilderTest, BuildsSourceMapFilterSinkPipeline) {
 
 TEST(GraphBuilderTest, BuildsBranchesWithSharedSource) {
     GraphBuilder builder;
-    const auto source = builder.addSource(std::make_unique<SourceOperator<int>>());
-    const auto map = builder.addUnaryOperator(source, std::make_unique<MapOperator<int>>());
-    const auto filter = builder.addUnaryOperator(source, std::make_unique<FilterOperator<int>>());
+    const auto source = builder.addSource(std::make_unique<SourceOperator>());
+    const auto map = builder.addUnaryOperator(source, std::make_unique<MapOperator>());
+    const auto filter = builder.addUnaryOperator(source, std::make_unique<FilterOperator>());
 
     auto graph = builder.build();
     ASSERT_TRUE(graph.ok()) << graph.status();
@@ -87,8 +87,8 @@ TEST(GraphBuilderTest, AssignsUniqueIdsAcrossSourcesAndUnaryOperators) {
     GraphBuilder builder;
     std::unordered_set<std::uint64_t> ids;
     for (int i = 0; i < 32; ++i) {
-        const auto source = builder.addSource(std::make_unique<SourceOperator<int>>());
-        const auto map = builder.addUnaryOperator(source, std::make_unique<MapOperator<int>>());
+        const auto source = builder.addSource(std::make_unique<SourceOperator>());
+        const auto map = builder.addUnaryOperator(source, std::make_unique<MapOperator>());
         EXPECT_TRUE(ids.insert(source.value()).second);
         EXPECT_TRUE(ids.insert(map.value()).second);
     }
@@ -101,8 +101,8 @@ TEST(GraphBuilderTest, AssignsUniqueIdsAcrossSourcesAndUnaryOperators) {
 
 TEST(GraphBuilderTest, BuildRejectsMissingInput) {
     GraphBuilder builder;
-    builder.addSource(std::make_unique<SourceOperator<int>>());
-    builder.addUnaryOperator(OperatorId{999}, std::make_unique<MapOperator<int>>());
+    builder.addSource(std::make_unique<SourceOperator>());
+    builder.addUnaryOperator(OperatorId{999}, std::make_unique<MapOperator>());
 
     auto graph = builder.build();
     ASSERT_FALSE(graph.ok());
@@ -113,11 +113,11 @@ TEST(GraphBuilderTest, BuildRejectsMissingInput) {
 
 TEST(GraphBuilderTest, BuildRejectsCycleFromForwardReference) {
     GraphBuilder builder;
-    const auto source = builder.addSource(std::make_unique<SourceOperator<int>>());
+    const auto source = builder.addSource(std::make_unique<SourceOperator>());
     // Point the first unary operator at the ID allocated to the following one.
     const auto map = builder.addUnaryOperator(
-        OperatorId{source.value() + 2}, std::make_unique<MapOperator<int>>());
-    builder.addUnaryOperator(map, std::make_unique<FilterOperator<int>>());
+        OperatorId{source.value() + 2}, std::make_unique<MapOperator>());
+    builder.addUnaryOperator(map, std::make_unique<FilterOperator>());
 
     auto graph = builder.build();
     ASSERT_FALSE(graph.ok());

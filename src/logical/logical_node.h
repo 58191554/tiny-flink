@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "core/id.h"
-#include "operater_definition.h"
+#include "operator_definition.h"
 
 namespace tiny_flink {
 
