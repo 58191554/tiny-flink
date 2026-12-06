@@ -9,6 +9,7 @@
 #include "absl/status/statusor.h"
 
 #include "core/record.h"
+#include "core/stream_message.h"
 #include "api/data_reader.h"
 
 namespace tiny_flink {
@@ -24,6 +25,8 @@ class OperatorDefinition {
 public:
     OperatorDefinition(OperatorType type);
     virtual ~OperatorDefinition() = default;
+    // Sources produce messages without upstream input.
+    virtual absl::StatusOr<StreamMessage<std::string>> poll();
     virtual absl::StatusOr<std::optional<Record<std::string>>> process_record(const Record<std::string>& record);
 private:
     OperatorType type_;
@@ -62,8 +65,7 @@ class SourceOperator : public OperatorDefinition {
 public:
     // The reader must outlive this operator.
     explicit SourceOperator(DataReader<std::string>* data_reader = nullptr);
-    absl::StatusOr<std::optional<Record<std::string>>> process_record(
-        const Record<std::string>& record) override;
+    absl::StatusOr<StreamMessage<std::string>> poll() override;
 private:
     DataReader<std::string>* data_reader_;
 };

@@ -8,6 +8,10 @@ namespace tiny_flink {
 
 OperatorDefinition::OperatorDefinition(OperatorType type) : type_(type) {}
 
+absl::StatusOr<StreamMessage<std::string>> OperatorDefinition::poll() {
+    throw std::logic_error("Operator does not implement source polling");
+}
+
 absl::StatusOr<std::optional<Record<std::string>>> OperatorDefinition::process_record(
     const Record<std::string>&) {
     throw std::logic_error("Operator does not implement string record processing");
@@ -50,19 +54,11 @@ absl::StatusOr<std::optional<Record<std::string>>> SinkOperator::process_record(
 SourceOperator::SourceOperator(DataReader<std::string>* data_reader)
     : OperatorDefinition(OperatorType::Source), data_reader_(data_reader) {}
 
-absl::StatusOr<std::optional<Record<std::string>>> SourceOperator::process_record(
-    const Record<std::string>&) {
+absl::StatusOr<StreamMessage<std::string>> SourceOperator::poll() {
     if (data_reader_ == nullptr) {
         return absl::InvalidArgumentError("DataReader is not set for SourceOperator");
     }
-    auto message = data_reader_->poll();
-    if (auto* record = std::get_if<Record<std::string>>(&message)) {
-        return std::move(*record);
-    }
-    if (std::holds_alternative<CancelRecord>(message)) {
-        return absl::CancelledError("Source was cancelled");
-    }
-    return std::nullopt;  // EndOfInput: successful read with no output record.
+    return data_reader_->poll();
 }
 
 } // namespace tiny_flink

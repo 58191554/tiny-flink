@@ -25,26 +25,42 @@ TaskState SingleOperatorExecutor::run() {
     }
     state_ = TaskState::RUNNING;
     try {
+        const auto finish = [this]() {
+            if (outbox_channel_) {
+                outbox_channel_->send(EndOfInput{});
+            }
+            state_ = TaskState::FINISHED;
+            return state_;
+        };
         for (;;) {
-            auto message = inbox_channel_.receive();
-            if (const auto* record = std::get_if<Record<std::string>>(&message)) {
-                auto result = logical_node_.operator_()->process_record(*record);
+            if (logical_node_.is_source()) {
+                auto result = logical_node_.operator_()->poll();
                 if (!result.ok()) {
                     throw std::runtime_error(result.status().ToString());
                 }
-                if (result->has_value()) {
-                    if (outbox_channel_.has_value()) {
-                        outbox_channel_->send(result->value());
-                    }
+                if (std::holds_alternative<EndOfInput>(*result)) {
+                    return finish();
                 }
-            } else if (std::holds_alternative<CancelRecord>(message)) {
-                if (outbox_channel_) outbox_channel_->send(CancelRecord{});
-                state_ = TaskState::CANCELLED;
-                return state_;
-            } else {
-                if (outbox_channel_) outbox_channel_->send(EndOfInput{});
-                state_ = TaskState::FINISHED;
-                return state_;
+                if (outbox_channel_) {
+                    outbox_channel_->send(*result);
+                }
+                continue;
+            }
+
+            auto message = inbox_channel_.receive();
+            const auto* record = std::get_if<Record<std::string>>(&message);
+            if (!record) {
+                return finish();
+            }
+            auto result = logical_node_.operator_()->process_record(*record);
+            if (!result.ok()) {
+                throw std::runtime_error(result.status().ToString());
+            }
+            if (!result->has_value()) {
+                continue;  // A sink/filter may consume input without emitting data.
+            }
+            if (outbox_channel_) {
+                outbox_channel_->send(result->value());
             }
         }
     } catch (...) {

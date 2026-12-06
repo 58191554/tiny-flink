@@ -58,19 +58,10 @@ TEST(MapOperatorTest, RejectsMissingFunctionAtConstructionOrExecution) {
 
 TEST(SourceOperatorTest, RejectsMissingReader) {
     SourceOperator source;
-    const auto result = source.process_record(Record<std::string>{""});
+    const auto result = source.poll();
     EXPECT_EQ(result.status().code(), absl::StatusCode::kInvalidArgument);
 }
 
-TEST(SourceOperatorTest, ReportsCancellationAsAnError) {
-    class CancelledReader : public DataReader<std::string> {
-    public:
-        StreamMessage<std::string> poll() override { return CancelRecord{}; }
-    } reader;
-    SourceOperator source(&reader);
-    const auto result = source.process_record(Record<std::string>{""});
-    EXPECT_EQ(result.status().code(), absl::StatusCode::kCancelled);
-}
 
 } // namespace
 } // namespace tiny_flink

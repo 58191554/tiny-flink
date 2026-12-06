@@ -11,7 +11,7 @@
 namespace tiny_flink {
 namespace {
 
-enum class Kind : unsigned char { Record = 1, EndOfInput = 2, Cancel = 3 };
+enum class Kind : unsigned char { Record = 1, EndOfInput = 2 };
 constexpr std::size_t kMaxPayload = 1024 * 1024;
 
 [[noreturn]] void ThrowZmqError(const char* operation) {
@@ -101,8 +101,6 @@ void ZmqChannel::send(const Message& message) {
     Kind kind;
     if (record) {
         kind = Kind::Record;
-    } else if (std::holds_alternative<CancelRecord>(message)) {
-        kind = Kind::Cancel;
     } else {
         kind = Kind::EndOfInput;
     }
@@ -164,9 +162,6 @@ ZmqChannel::Message ZmqChannel::receive() {
     }
     if (kind == Kind::EndOfInput) {
         return EndOfInput{};
-    }
-    if (kind == Kind::Cancel) {
-        return CancelRecord{};
     }
     throw std::runtime_error("Unknown channel message type");
 }

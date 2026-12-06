@@ -86,7 +86,8 @@ if(BUILD_TESTING)
     target_link_libraries(data_reader_test PRIVATE operator_definition GTest::gtest_main)
     gtest_discover_tests(data_reader_test TEST_PREFIX "api.data_reader.")
 
-    add_executable(single_operator_executor_test src/executor/single_operator_executor_test.cpp)
+    add_executable(single_operator_executor_test
+        src/executor/single_operator_executor_test.cpp src/api/data_reader.cpp)
     target_link_libraries(single_operator_executor_test PRIVATE single_operator_executor GTest::gtest_main)
     gtest_discover_tests(single_operator_executor_test TEST_PREFIX "executor.single_operator.")
 endif()

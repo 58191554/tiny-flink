@@ -13,7 +13,7 @@ network access. Use CMake 3.16 or newer and a C++20-capable compiler.
 
 The executor uses ZeroMQ (`libzmq`), discovered through `pkg-config`.
 On macOS, install these with `brew install zeromq pkg-config`.
-`ZmqChannel` sends `Record<std::string>`, `EndOfInput`, and `CancelRecord`:
+`ZmqChannel` sends `Record<std::string>` and `EndOfInput`:
 the receiver binds a PULL socket and the sender connects a PUSH socket to the
 same `ipc://` endpoint. Create channels after starting/forking worker processes.
 Each channel owns its ZeroMQ context and must be used from one thread.

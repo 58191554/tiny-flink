@@ -103,20 +103,21 @@ TEST_F(FileDataReaderTest, RemainsFinishedOnSubsequentPolls) {
     EXPECT_TRUE(std::holds_alternative<EndOfInput>(reader.poll()));
 }
 
-TEST_F(FileDataReaderTest, SourceReturnsRecordsAndAnEmptyOptionalAtEnd) {
+TEST_F(FileDataReaderTest, SourceReturnsRecordsAndEndOfInputThroughBaseInterface) {
     ASSERT_NO_FATAL_FAILURE(WriteFile("\nlast line"));
     FileDataSource file_source(path_.string());
     FileDataReader reader(&file_source);
     tiny_flink::SourceOperator source(&reader);
+    tiny_flink::OperatorDefinition& definition = source;
     for (const std::string expected : {"", "last line"}) {
-        const auto result = source.process_record(Record<std::string>{""});
+        const auto result = definition.poll();
         ASSERT_TRUE(result.ok()) << result.status();
-        ASSERT_TRUE(result->has_value());
-        EXPECT_EQ(result->value().value(), expected);
+        ASSERT_TRUE(std::holds_alternative<Record<std::string>>(*result));
+        EXPECT_EQ(std::get<Record<std::string>>(*result).value(), expected);
     }
-    const auto end = source.process_record(Record<std::string>{""});
+    const auto end = definition.poll();
     ASSERT_TRUE(end.ok()) << end.status();
-    EXPECT_FALSE(end->has_value());
+    EXPECT_TRUE(std::holds_alternative<EndOfInput>(*end));
 }
 
 TEST_F(FileDataReaderTest, SinkAppendsRecordsWithoutProducingOutput) {
